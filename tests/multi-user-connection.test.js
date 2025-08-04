@@ -162,7 +162,7 @@ describe('多用户连接测试', function() {
       
       // 设置消息接收处理
       [receiver1, receiver2].forEach((client, index) => {
-        client.on('message:broadcast', (data) => {
+        client.on('message:received', (data) => {
           receivedMessages.push({
             receiver: index + 1,
             message: data.content,

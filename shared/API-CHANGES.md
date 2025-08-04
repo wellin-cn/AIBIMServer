@@ -297,4 +297,157 @@ A: `user:joined` 的数据格式保持不变，新增的 `user:new-member-joined
 
 ---
 
-**请确保在规定时间内完成客户端更新，以获得最佳的多用户聊天体验！**
+## 🆕 消息发送接收API更新 (v1.2.0)
+
+### 新增消息确认机制
+
+为解决消息发送超时问题，服务端现在会对每条消息发送请求进行确认响应：
+
+#### 1. 消息发送成功确认
+**事件名**: `message:sent`
+
+**数据结构**:
+```typescript
+interface MessageSentData {
+  tempId: string        // 临时ID，用于客户端关联
+  messageId: string     // 服务端生成的消息ID
+  timestamp: number     // 消息创建时间戳
+  status: 'success'     // 发送状态
+}
+```
+
+**示例数据**:
+```json
+{
+  "tempId": "temp_1754285293944",
+  "messageId": "8fc1ae0e-cf36-428f-b55d-45881fb78024",
+  "timestamp": 1754285293955,
+  "status": "success"
+}
+```
+
+#### 2. 消息发送失败通知
+**事件名**: `message:send:error`
+
+**数据结构**:
+```typescript
+interface MessageSendErrorData {
+  tempId: string        // 临时ID
+  code: string          // 错误代码
+  message: string       // 错误描述
+  details?: any         // 详细错误信息
+}
+```
+
+**常见错误代码**:
+- `USER_NOT_FOUND`: 用户未找到
+- `RATE_LIMIT`: 消息发送频率限制
+- `SEND_FAILED`: 发送失败
+- `VALIDATION_ERROR`: 数据验证失败
+
+### 客户端实现示例
+
+```javascript
+class MessageHandler {
+  constructor(socket) {
+    this.socket = socket;
+    this.pendingMessages = new Map(); // 存储待确认的消息
+  }
+  
+  // 发送消息
+  sendMessage(content) {
+    const tempId = 'temp_' + Date.now();
+    const messageData = {
+      type: 'text',
+      content: content,
+      timestamp: Date.now(),
+      tempId: tempId
+    };
+    
+    // 存储待确认的消息
+    this.pendingMessages.set(tempId, {
+      data: messageData,
+      sentAt: Date.now(),
+      timeout: setTimeout(() => {
+        this.handleMessageTimeout(tempId);
+      }, 10000) // 10秒超时
+    });
+    
+    // 发送消息
+    this.socket.emit('message:send', messageData);
+  }
+  
+  // 监听消息发送成功确认
+  onMessageSent(data) {
+    const pending = this.pendingMessages.get(data.tempId);
+    if (pending) {
+      clearTimeout(pending.timeout);
+      this.pendingMessages.delete(data.tempId);
+      
+      // 更新UI显示消息已发送
+      this.updateMessageStatus(data.tempId, 'sent', data.messageId);
+    }
+  }
+  
+  // 监听消息发送失败
+  onMessageSendError(data) {
+    const pending = this.pendingMessages.get(data.tempId);
+    if (pending) {
+      clearTimeout(pending.timeout);
+      this.pendingMessages.delete(data.tempId);
+      
+      // 显示错误并允许重试
+      this.showErrorMessage(data.message);
+      this.updateMessageStatus(data.tempId, 'failed');
+    }
+  }
+  
+  // 处理消息超时
+  handleMessageTimeout(tempId) {
+    const pending = this.pendingMessages.get(tempId);
+    if (pending) {
+      this.pendingMessages.delete(tempId);
+      this.updateMessageStatus(tempId, 'timeout');
+      this.showErrorMessage('消息发送超时，请重试');
+    }
+  }
+  
+  // 监听接收到的消息
+  onMessageReceived(data) {
+    this.displayMessage(data);
+  }
+  
+  // 设置事件监听
+  setupEventListeners() {
+    this.socket.on('message:sent', (data) => this.onMessageSent(data));
+    this.socket.on('message:send:error', (data) => this.onMessageSendError(data));
+    this.socket.on('message:received', (data) => this.onMessageReceived(data));
+  }
+}
+```
+
+### 完整的事件监听列表
+
+客户端需要监听以下所有事件：
+
+```javascript
+// 用户相关事件
+socket.on('user:joined', (data) => { /* 自己登录成功 */ });
+socket.on('user:new-member-joined', (data) => { /* 新成员加入 */ });
+socket.on('user:left', (data) => { /* 用户离开 */ });
+socket.on('users:update', (data) => { /* 用户列表更新 */ });
+
+// 消息相关事件
+socket.on('message:sent', (data) => { /* 消息发送成功确认 */ });
+socket.on('message:send:error', (data) => { /* 消息发送失败 */ });
+socket.on('message:received', (data) => { /* 接收到消息 */ });
+
+// 错误事件
+socket.on('error', (data) => { /* 一般错误 */ });
+socket.on('connect_error', (error) => { /* 连接错误 */ });
+socket.on('disconnect', (reason) => { /* 连接断开 */ });
+```
+
+---
+
+**🎯 重要更新**: 消息发送超时问题已修复，客户端现在可以收到明确的发送确认或错误通知。请按照上述示例更新客户端代码以获得最佳体验！

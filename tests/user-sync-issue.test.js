@@ -244,7 +244,7 @@ async function testMessageReceiving() {
       checkBothReady();
     });
 
-    receiver.on('message:broadcast', (data) => {
+    receiver.on('message:received', (data) => {
       console.log(`📨 接收者B 收到消息: "${data.content}"`);
       console.log(`   消息来源显示: ${data.sender.username} (ID: ${data.sender.id})`);
       

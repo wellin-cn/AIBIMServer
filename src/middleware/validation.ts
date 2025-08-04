@@ -56,6 +56,7 @@ export const schemas = {
       .max(config.MAX_MESSAGE_LENGTH)
       .required(),
     timestamp: Joi.number().optional(),
+    tempId: Joi.string().optional(),
   }),
 };
 

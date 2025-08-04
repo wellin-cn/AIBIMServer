@@ -144,7 +144,7 @@ async function runTest() {
     
     // 监听消息广播
     clients.forEach((client, index) => {
-      client.on('message:broadcast', (data) => {
+      client.on('message:received', (data) => {
         console.log(`📨 客户端${index + 1}收到消息: ${data.content} (来自: ${data.sender.username})`);
       });
       

@@ -177,43 +177,87 @@ export class SocketService {
   }
 
   private async handleMessageSend(socket: Socket, data: any): Promise<void> {
-    // 验证输入数据
-    const validatedData = validateSocketData<{ type: 'text' | 'file'; content: string }>(schemas.messageSend, data);
-    const { type, content } = validatedData;
+    try {
+      // 记录接收到的原始数据
+      logger.info(`Received message data from ${socket.id}:`, data);
 
-    // 获取发送者信息
-    const onlineUser = await OnlineUserModel.findBySocketId(socket.id);
-    if (!onlineUser) {
-      socket.emit('error', { message: 'User not found' });
-      return;
-    }
+      // 验证输入数据
+      const validatedData = validateSocketData<{ type: 'text' | 'file'; content: string; tempId?: string }>(schemas.messageSend, data);
+      const { type, content, tempId } = validatedData;
 
-    // 检查消息发送频率限制
-    if (!checkMessageRateLimit(onlineUser.userId, 10, 60000)) {
-      socket.emit('error', { 
-        message: 'Message rate limit exceeded',
-        code: 'RATE_LIMIT'
+      // 获取发送者信息
+      const onlineUser = await OnlineUserModel.findBySocketId(socket.id);
+      if (!onlineUser) {
+        socket.emit('message:send:error', { 
+          tempId: tempId || '',
+          code: 'USER_NOT_FOUND',
+          message: 'User not found'
+        });
+        return;
+      }
+
+      // 检查消息发送频率限制
+      if (!checkMessageRateLimit(onlineUser.userId, 10, 60000)) {
+        socket.emit('message:send:error', { 
+          tempId: tempId || '',
+          code: 'RATE_LIMIT',
+          message: 'Message rate limit exceeded'
+        });
+        return;
+      }
+
+      logger.info(`Message from ${onlineUser.username}: ${type}`, {
+        userId: onlineUser.userId,
+        type,
+        contentLength: content.length,
+        tempId
       });
-      return;
+
+      // 创建消息
+      const message = await MessageModel.create({
+        type,
+        content,
+        senderId: onlineUser.userId,
+      });
+
+      // 构造包含完整发送者信息的消息对象
+      const messageWithSender = {
+        id: message.id,
+        type: message.type,
+        content: message.content,
+        sender: {
+          id: onlineUser.userId,
+          username: onlineUser.username
+        },
+        timestamp: message.timestamp.getTime(), // 转换为数字时间戳
+        filePath: message.filePath,
+        fileName: message.fileName,
+        fileSize: message.fileSize,
+      };
+
+      // 先向发送者确认消息发送成功
+      socket.emit('message:sent', {
+        tempId: tempId || '',
+        messageId: message.id,
+        timestamp: message.timestamp.getTime(),
+        status: 'success'
+      });
+
+      // 然后广播消息给所有在线用户（包括发送者）
+      this.io.to('chat').emit('message:received', messageWithSender);
+
+      logger.info(`Message sent and broadcast completed: ${message.id}`);
+    } catch (error) {
+      logger.error('Error in handleMessageSend:', error);
+      
+      // 发送错误响应给发送者
+      socket.emit('message:send:error', {
+        tempId: data?.tempId || '',
+        code: 'SEND_FAILED',
+        message: error instanceof Error ? error.message : 'Unknown error occurred',
+        details: error
+      });
     }
-
-    logger.info(`Message from ${onlineUser.username}: ${type}`, {
-      userId: onlineUser.userId,
-      type,
-      contentLength: content.length,
-    });
-
-    // 创建消息
-    const message = await MessageModel.create({
-      type,
-      content,
-      senderId: onlineUser.userId,
-    });
-
-    // 广播消息给所有在线用户
-    this.io.to('chat').emit('message:received', message);
-
-    logger.info(`Message broadcast completed: ${message.id}`);
   }
 
   private async handleUserDisconnect(socket: Socket): Promise<void> {

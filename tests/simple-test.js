@@ -174,7 +174,7 @@ async function testMessageBroadcast() {
         console.log('✅ receiver 连接成功');
 
         // 设置消息接收
-        receiver.on('message:broadcast', (data) => {
+        receiver.on('message:received', (data) => {
           console.log(`📨 receiver 收到消息: "${data.content}" 来自: ${data.sender.username}`);
           messagesReceived++;
           if (messagesReceived >= 1) {
