@@ -1,7 +1,7 @@
 /**
  * Socket.io event type definitions
  */
-import { UserJoinData, UserJoinedData, UserJoinErrorData, UserLeaveData, UserLeftData, UsersUpdateData, TypingData, TypingUpdateData } from './user';
+import { UserJoinData, UserJoinedData, NewMemberJoinedData, UserJoinErrorData, UserLeaveData, UserLeftData, UsersUpdateData, TypingData, TypingUpdateData } from './user';
 import { MessageSendData, MessageReceivedData, MessageSentData, MessageSendErrorData } from './message';
 export interface SocketConfig {
     transports: ('websocket' | 'polling')[];
@@ -30,6 +30,7 @@ export interface ServerToClientEvents {
     'reconnect_error': (error: Error) => void;
     'reconnect_failed': () => void;
     'user:joined': (data: UserJoinedData) => void;
+    'user:new-member-joined': (data: NewMemberJoinedData) => void;
     'user:join:error': (data: UserJoinErrorData) => void;
     'user:left': (data: UserLeftData) => void;
     'users:update': (data: UsersUpdateData) => void;

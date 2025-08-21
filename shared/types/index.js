@@ -25,6 +25,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UserStatus = exports.ConnectionStatus = void 0;
 // Re-export all types for easy importing
+// 导出所有类型定义
 __exportStar(require("./user"), exports);
 __exportStar(require("./message"), exports);
 __exportStar(require("./socket"), exports);

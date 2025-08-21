@@ -47,6 +47,10 @@ export interface UserJoinedData {
         currentUsers: number;
     };
 }
+export interface NewMemberJoinedData {
+    newMember: OnlineUser;
+    onlineUsers: OnlineUser[];
+}
 export interface UserJoinErrorData {
     code: string;
     message: string;
